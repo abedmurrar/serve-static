@@ -1,18 +1,26 @@
+'use strict'
 
-var assert = require('assert')
-var http = require('http')
-var path = require('path')
-var request = require('supertest')
-var serveStatic = require('..')
+// serve-static 2.2.1's test suite (test/test.js), on node:test: mocha's
+// shared `this.server` is a `server` variable in the same block, and each
+// test that took mocha's `done` takes node:test's `(t, done)`.
 
-var fixtures = path.join(__dirname, '/fixtures')
-var relative = path.relative(process.cwd(), fixtures)
+const { before, describe, it } = require('node:test')
+const { Buffer } = require('node:buffer')
 
-var skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
+const assert = require('node:assert')
+const http = require('node:http')
+const path = require('node:path')
+const request = require('supertest')
+const serveStatic = require('..')
+
+const fixtures = path.join(__dirname, '/fixtures')
+const relative = path.relative(process.cwd(), fixtures)
+
+const skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
 
 describe('serveStatic()', function () {
   describe('basic operations', function () {
-    var server
+    let server
     before(function () {
       server = createServer()
     })
@@ -25,40 +33,30 @@ describe('serveStatic()', function () {
       assert.throws(serveStatic.bind(null, 42), /root path.*string/)
     })
 
-    it('should serve static files', function (done) {
-      request(server)
-        .get('/todo.txt')
-        .expect(200, '- groceries', done)
+    it('should serve static files', function (t, done) {
+      request(server).get('/todo.txt').expect(200, '- groceries', done)
     })
 
-    it('should support nesting', function (done) {
-      request(server)
-        .get('/users/tobi.txt')
-        .expect(200, 'ferret', done)
+    it('should support nesting', function (t, done) {
+      request(server).get('/users/tobi.txt').expect(200, 'ferret', done)
     })
 
-    it('should set Content-Type', function (done) {
-      request(server)
-        .get('/todo.txt')
-        .expect('Content-Type', 'text/plain; charset=utf-8')
-        .expect(200, done)
+    it('should set Content-Type', function (t, done) {
+      request(server).get('/todo.txt').expect('Content-Type', 'text/plain; charset=utf-8').expect(200, done)
     })
 
-    it('should set Last-Modified', function (done) {
+    it('should set Last-Modified', function (t, done) {
       request(server)
         .get('/todo.txt')
         .expect('Last-Modified', /\d{2} \w{3} \d{4}/)
         .expect(200, done)
     })
 
-    it('should default max-age=0', function (done) {
-      request(server)
-        .get('/todo.txt')
-        .expect('Cache-Control', 'public, max-age=0')
-        .expect(200, done)
+    it('should default max-age=0', function (t, done) {
+      request(server).get('/todo.txt').expect('Cache-Control', 'public, max-age=0').expect(200, done)
     })
 
-    it('should support urlencoded pathnames', function (done) {
+    it('should support urlencoded pathnames', function (t, done) {
       request(server)
         .get('/foo%20bar')
         .expect(200)
@@ -66,80 +64,56 @@ describe('serveStatic()', function () {
         .end(done)
     })
 
-    it('should not choke on auth-looking URL', function (done) {
-      request(server)
-        .get('//todo@txt')
-        .expect(404, done)
+    it('should not choke on auth-looking URL', function (t, done) {
+      request(server).get('//todo@txt').expect(404, done)
     })
 
-    it('should support index.html', function (done) {
-      request(server)
-        .get('/users/')
-        .expect(200)
-        .expect('Content-Type', /html/)
-        .expect('<p>tobi, loki, jane</p>', done)
+    it('should support index.html', function (t, done) {
+      request(server).get('/users/').expect(200).expect('Content-Type', /html/).expect('<p>tobi, loki, jane</p>', done)
     })
 
-    it('should support ../', function (done) {
-      request(server)
-        .get('/users/../todo.txt')
-        .expect(200, '- groceries', done)
+    it('should support ../', function (t, done) {
+      request(server).get('/users/../todo.txt').expect(200, '- groceries', done)
     })
 
-    it('should support HEAD', function (done) {
-      request(server)
-        .head('/todo.txt')
-        .expect(200)
-        .expect(shouldNotHaveBody())
-        .end(done)
+    it('should support HEAD', function (t, done) {
+      request(server).head('/todo.txt').expect(200).expect(shouldNotHaveBody()).end(done)
     })
 
-    it('should skip POST requests', function (done) {
-      request(server)
-        .post('/todo.txt')
-        .expect(404, 'sorry!', done)
+    it('should skip POST requests', function (t, done) {
+      request(server).post('/todo.txt').expect(404, 'sorry!', done)
     })
 
-    it('should support conditional requests', function (done) {
+    it('should support conditional requests', function (t, done) {
       request(server)
         .get('/todo.txt')
         .end(function (err, res) {
           if (err) throw err
-          request(server)
-            .get('/todo.txt')
-            .set('If-None-Match', res.headers.etag)
-            .expect(304, done)
+          request(server).get('/todo.txt').set('If-None-Match', res.headers.etag).expect(304, done)
         })
     })
 
-    it('should support precondition checks', function (done) {
-      request(server)
-        .get('/todo.txt')
-        .set('If-Match', '"foo"')
-        .expect(412, done)
+    it('should support precondition checks', function (t, done) {
+      request(server).get('/todo.txt').set('If-Match', '"foo"').expect(412, done)
     })
 
-    it('should serve zero-length files', function (done) {
-      request(server)
-        .get('/empty.txt')
-        .expect(200, '', done)
+    it('should serve zero-length files', function (t, done) {
+      request(server).get('/empty.txt').expect(200, '', done)
     })
 
-    it('should ignore hidden files', function (done) {
-      request(server)
-        .get('/.hidden')
-        .expect(404, done)
+    it('should ignore hidden files', function (t, done) {
+      request(server).get('/.hidden').expect(404, done)
     })
-  });
+  })
 
-  (skipRelative ? describe.skip : describe)('current dir', function () {
-    var server
+  ;(skipRelative ? describe.skip : describe)('current dir', function () {
+    let server
     before(function () {
       server = createServer('.')
     })
 
-    it('should be served with "."', function (done) {
-      var dest = relative.split(path.sep).join('/')
+    it('should be served with "."', function (t, done) {
+      const dest = relative.split(path.sep).join('/')
       request(server)
         .get('/' + dest + '/todo.txt')
         .expect(200, '- groceries', done)
@@ -148,14 +122,14 @@ describe('serveStatic()', function () {
 
   describe('acceptRanges', function () {
     describe('when false', function () {
-      it('should not include Accept-Ranges', function (done) {
+      it('should not include Accept-Ranges', function (t, done) {
         request(createServer(fixtures, { acceptRanges: false }))
           .get('/nums.txt')
           .expect(shouldNotHaveHeader('Accept-Ranges'))
           .expect(200, '123456789', done)
       })
 
-      it('should ignore Rage request header', function (done) {
+      it('should ignore Rage request header', function (t, done) {
         request(createServer(fixtures, { acceptRanges: false }))
           .get('/nums.txt')
           .set('Range', 'bytes=0-3')
@@ -166,14 +140,14 @@ describe('serveStatic()', function () {
     })
 
     describe('when true', function () {
-      it('should include Accept-Ranges', function (done) {
+      it('should include Accept-Ranges', function (t, done) {
         request(createServer(fixtures, { acceptRanges: true }))
           .get('/nums.txt')
           .expect('Accept-Ranges', 'bytes')
           .expect(200, '123456789', done)
       })
 
-      it('should obey Rage request header', function (done) {
+      it('should obey Rage request header', function (t, done) {
         request(createServer(fixtures, { acceptRanges: true }))
           .get('/nums.txt')
           .set('Range', 'bytes=0-3')
@@ -186,14 +160,14 @@ describe('serveStatic()', function () {
 
   describe('cacheControl', function () {
     describe('when false', function () {
-      it('should not include Cache-Control', function (done) {
+      it('should not include Cache-Control', function (t, done) {
         request(createServer(fixtures, { cacheControl: false }))
           .get('/nums.txt')
           .expect(shouldNotHaveHeader('Cache-Control'))
           .expect(200, '123456789', done)
       })
 
-      it('should ignore maxAge', function (done) {
+      it('should ignore maxAge', function (t, done) {
         request(createServer(fixtures, { cacheControl: false, maxAge: 12000 }))
           .get('/nums.txt')
           .expect(shouldNotHaveHeader('Cache-Control'))
@@ -202,7 +176,7 @@ describe('serveStatic()', function () {
     })
 
     describe('when true', function () {
-      it('should include Cache-Control', function (done) {
+      it('should include Cache-Control', function (t, done) {
         request(createServer(fixtures, { cacheControl: true }))
           .get('/nums.txt')
           .expect('Cache-Control', 'public, max-age=0')
@@ -212,79 +186,62 @@ describe('serveStatic()', function () {
   })
 
   describe('extensions', function () {
-    it('should be not be enabled by default', function (done) {
-      var server = createServer(fixtures)
+    it('should be not be enabled by default', function (t, done) {
+      const server = createServer(fixtures)
 
-      request(server)
-        .get('/todo')
-        .expect(404, done)
+      request(server).get('/todo').expect(404, done)
     })
 
-    it('should be configurable', function (done) {
-      var server = createServer(fixtures, { extensions: 'txt' })
+    it('should be configurable', function (t, done) {
+      const server = createServer(fixtures, { extensions: 'txt' })
 
-      request(server)
-        .get('/todo')
-        .expect(200, '- groceries', done)
+      request(server).get('/todo').expect(200, '- groceries', done)
     })
 
-    it('should support disabling extensions', function (done) {
-      var server = createServer(fixtures, { extensions: false })
+    it('should support disabling extensions', function (t, done) {
+      const server = createServer(fixtures, { extensions: false })
 
-      request(server)
-        .get('/todo')
-        .expect(404, done)
+      request(server).get('/todo').expect(404, done)
     })
 
-    it('should support fallbacks', function (done) {
-      var server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
+    it('should support fallbacks', function (t, done) {
+      const server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
 
-      request(server)
-        .get('/todo')
-        .expect(200, '<li>groceries</li>', done)
+      request(server).get('/todo').expect(200, '<li>groceries</li>', done)
     })
 
-    it('should 404 if nothing found', function (done) {
-      var server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
+    it('should 404 if nothing found', function (t, done) {
+      const server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
 
-      request(server)
-        .get('/bob')
-        .expect(404, done)
+      request(server).get('/bob').expect(404, done)
     })
   })
 
   describe('fallthrough', function () {
-    it('should default to true', function (done) {
-      request(createServer())
-        .get('/does-not-exist')
-        .expect(404, 'sorry!', done)
+    it('should default to true', function (t, done) {
+      request(createServer()).get('/does-not-exist').expect(404, 'sorry!', done)
     })
 
     describe('when true', function () {
+      let server
       before(function () {
-        this.server = createServer(fixtures, { fallthrough: true })
+        server = createServer(fixtures, { fallthrough: true })
       })
 
-      it('should fall-through when OPTIONS request', function (done) {
-        request(this.server)
-          .options('/todo.txt')
-          .expect(404, 'sorry!', done)
+      it('should fall-through when OPTIONS request', function (t, done) {
+        request(server).options('/todo.txt').expect(404, 'sorry!', done)
       })
 
-      it('should fall-through when URL malformed', function (done) {
-        request(this.server)
-          .get('/%')
-          .expect(404, 'sorry!', done)
+      it('should fall-through when URL malformed', function (t, done) {
+        request(server).get('/%').expect(404, 'sorry!', done)
       })
 
-      it('should fall-through when traversing past root', function (done) {
-        request(this.server)
-          .get('/users/../../todo.txt')
-          .expect(404, 'sorry!', done)
+      it('should fall-through when traversing past root', function (t, done) {
+        request(server).get('/users/../../todo.txt').expect(404, 'sorry!', done)
       })
 
-      it('should fall-through when URL too long', function (done) {
-        var root = fixtures + Array(10000).join('/foobar')
+      it('should fall-through when URL too long', function (t, done) {
+        const root = fixtures + Array(10000).join('/foobar')
 
         request(createServer(root, { fallthrough: true }))
           .get('/')
@@ -292,68 +249,62 @@ describe('serveStatic()', function () {
       })
 
       describe('with redirect: true', function () {
+        let server
         before(function () {
-          this.server = createServer(fixtures, { fallthrough: true, redirect: true })
+          server = createServer(fixtures, { fallthrough: true, redirect: true })
         })
 
-        it('should fall-through when directory', function (done) {
-          request(this.server)
-            .get('/pets/')
-            .expect(404, 'sorry!', done)
+        it('should fall-through when directory', function (t, done) {
+          request(server).get('/pets/').expect(404, 'sorry!', done)
         })
 
-        it('should redirect when directory without slash', function (done) {
-          request(this.server)
+        it('should redirect when directory without slash', function (t, done) {
+          request(server)
             .get('/pets')
             .expect(301, /Redirecting/, done)
         })
       })
 
       describe('with redirect: false', function () {
+        let server
         before(function () {
-          this.server = createServer(fixtures, { fallthrough: true, redirect: false })
+          server = createServer(fixtures, { fallthrough: true, redirect: false })
         })
 
-        it('should fall-through when directory', function (done) {
-          request(this.server)
-            .get('/pets/')
-            .expect(404, 'sorry!', done)
+        it('should fall-through when directory', function (t, done) {
+          request(server).get('/pets/').expect(404, 'sorry!', done)
         })
 
-        it('should fall-through when directory without slash', function (done) {
-          request(this.server)
-            .get('/pets')
-            .expect(404, 'sorry!', done)
+        it('should fall-through when directory without slash', function (t, done) {
+          request(server).get('/pets').expect(404, 'sorry!', done)
         })
       })
     })
 
     describe('when false', function () {
+      let server
       before(function () {
-        this.server = createServer(fixtures, { fallthrough: false })
+        server = createServer(fixtures, { fallthrough: false })
       })
 
-      it('should 405 when OPTIONS request', function (done) {
-        request(this.server)
-          .options('/todo.txt')
-          .expect('Allow', 'GET, HEAD')
-          .expect(405, done)
+      it('should 405 when OPTIONS request', function (t, done) {
+        request(server).options('/todo.txt').expect('Allow', 'GET, HEAD').expect(405, done)
       })
 
-      it('should 400 when URL malformed', function (done) {
-        request(this.server)
+      it('should 400 when URL malformed', function (t, done) {
+        request(server)
           .get('/%')
           .expect(400, /BadRequestError/, done)
       })
 
-      it('should 403 when traversing past root', function (done) {
-        request(this.server)
+      it('should 403 when traversing past root', function (t, done) {
+        request(server)
           .get('/users/../../todo.txt')
           .expect(403, /ForbiddenError/, done)
       })
 
-      it('should 404 when URL too long', function (done) {
-        var root = fixtures + Array(10000).join('/foobar')
+      it('should 404 when URL too long', function (t, done) {
+        const root = fixtures + Array(10000).join('/foobar')
 
         request(createServer(root, { fallthrough: false }))
           .get('/')
@@ -361,36 +312,38 @@ describe('serveStatic()', function () {
       })
 
       describe('with redirect: true', function () {
+        let server
         before(function () {
-          this.server = createServer(fixtures, { fallthrough: false, redirect: true })
+          server = createServer(fixtures, { fallthrough: false, redirect: true })
         })
 
-        it('should 404 when directory', function (done) {
-          request(this.server)
+        it('should 404 when directory', function (t, done) {
+          request(server)
             .get('/pets/')
             .expect(404, /NotFoundError|ENOENT/, done)
         })
 
-        it('should redirect when directory without slash', function (done) {
-          request(this.server)
+        it('should redirect when directory without slash', function (t, done) {
+          request(server)
             .get('/pets')
             .expect(301, /Redirecting/, done)
         })
       })
 
       describe('with redirect: false', function () {
+        let server
         before(function () {
-          this.server = createServer(fixtures, { fallthrough: false, redirect: false })
+          server = createServer(fixtures, { fallthrough: false, redirect: false })
         })
 
-        it('should 404 when directory', function (done) {
-          request(this.server)
+        it('should 404 when directory', function (t, done) {
+          request(server)
             .get('/pets/')
             .expect(404, /NotFoundError|ENOENT/, done)
         })
 
-        it('should 404 when directory without slash', function (done) {
-          request(this.server)
+        it('should 404 when directory without slash', function (t, done) {
+          request(server)
             .get('/pets')
             .expect(404, /NotFoundError|ENOENT/, done)
         })
@@ -399,12 +352,12 @@ describe('serveStatic()', function () {
   })
 
   describe('hidden files', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, { dotfiles: 'allow' })
     })
 
-    it('should be served when dotfiles: "allow" is given', function (done) {
+    it('should be served when dotfiles: "allow" is given', function (t, done) {
       request(server)
         .get('/.hidden')
         .expect(200)
@@ -414,13 +367,11 @@ describe('serveStatic()', function () {
   })
 
   describe('immutable', function () {
-    it('should default to false', function (done) {
-      request(createServer(fixtures))
-        .get('/nums.txt')
-        .expect('Cache-Control', 'public, max-age=0', done)
+    it('should default to false', function (t, done) {
+      request(createServer(fixtures)).get('/nums.txt').expect('Cache-Control', 'public, max-age=0', done)
     })
 
-    it('should set immutable directive in Cache-Control', function (done) {
+    it('should set immutable directive in Cache-Control', function (t, done) {
       request(createServer(fixtures, { immutable: true, maxAge: '1h' }))
         .get('/nums.txt')
         .expect('Cache-Control', 'public, max-age=3600, immutable', done)
@@ -429,7 +380,7 @@ describe('serveStatic()', function () {
 
   describe('lastModified', function () {
     describe('when false', function () {
-      it('should not include Last-Modifed', function (done) {
+      it('should not include Last-Modifed', function (t, done) {
         request(createServer(fixtures, { lastModified: false }))
           .get('/nums.txt')
           .expect(shouldNotHaveHeader('Last-Modified'))
@@ -438,7 +389,7 @@ describe('serveStatic()', function () {
     })
 
     describe('when true', function () {
-      it('should include Last-Modifed', function (done) {
+      it('should include Last-Modifed', function (t, done) {
         request(createServer(fixtures, { lastModified: true }))
           .get('/nums.txt')
           .expect('Last-Modified', /^\w{3}, \d+ \w+ \d+ \d+:\d+:\d+ \w+$/)
@@ -448,58 +399,49 @@ describe('serveStatic()', function () {
   })
 
   describe('maxAge', function () {
-    it('should accept string', function (done) {
+    it('should accept string', function (t, done) {
       request(createServer(fixtures, { maxAge: '30d' }))
         .get('/todo.txt')
-        .expect('cache-control', 'public, max-age=' + (60 * 60 * 24 * 30))
+        .expect('cache-control', 'public, max-age=' + 60 * 60 * 24 * 30)
         .expect(200, done)
     })
 
-    it('should be reasonable when infinite', function (done) {
+    it('should be reasonable when infinite', function (t, done) {
       request(createServer(fixtures, { maxAge: Infinity }))
         .get('/todo.txt')
-        .expect('cache-control', 'public, max-age=' + (60 * 60 * 24 * 365))
+        .expect('cache-control', 'public, max-age=' + 60 * 60 * 24 * 365)
         .expect(200, done)
     })
   })
 
   describe('redirect', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, null, function (req, res) {
         req.url = req.url.replace(/\/snow(\/|$)/, '/snow \u2603$1')
       })
     })
 
-    it('should redirect directories', function (done) {
-      request(server)
-        .get('/users')
-        .expect('Location', '/users/')
-        .expect(301, done)
+    it('should redirect directories', function (t, done) {
+      request(server).get('/users').expect('Location', '/users/').expect(301, done)
     })
 
-    it('should include HTML link', function (done) {
+    it('should include HTML link', function (t, done) {
       request(server)
         .get('/users')
         .expect('Location', '/users/')
         .expect(301, /\/users\//, done)
     })
 
-    it('should redirect directories with query string', function (done) {
-      request(server)
-        .get('/users?name=john')
-        .expect('Location', '/users/?name=john')
-        .expect(301, done)
+    it('should redirect directories with query string', function (t, done) {
+      request(server).get('/users?name=john').expect('Location', '/users/?name=john').expect(301, done)
     })
 
-    it('should not redirect to protocol-relative locations', function (done) {
-      request(server)
-        .get('//users')
-        .expect('Location', '/users/')
-        .expect(301, done)
+    it('should not redirect to protocol-relative locations', function (t, done) {
+      request(server).get('//users').expect('Location', '/users/').expect(301, done)
     })
 
-    it('should ensure redirect URL is properly encoded', function (done) {
+    it('should ensure redirect URL is properly encoded', function (t, done) {
       request(server)
         .get('/snow')
         .expect('Location', '/snow%20%E2%98%83/')
@@ -507,29 +449,22 @@ describe('serveStatic()', function () {
         .expect(301, />Redirecting to \/snow%20%E2%98%83\/</, done)
     })
 
-    it('should respond with default Content-Security-Policy', function (done) {
-      request(server)
-        .get('/users')
-        .expect('Content-Security-Policy', "default-src 'none'")
-        .expect(301, done)
+    it('should respond with default Content-Security-Policy', function (t, done) {
+      request(server).get('/users').expect('Content-Security-Policy', "default-src 'none'").expect(301, done)
     })
 
-    it('should not redirect incorrectly', function (done) {
-      request(server)
-        .get('/')
-        .expect(404, done)
+    it('should not redirect incorrectly', function (t, done) {
+      request(server).get('/').expect(404, done)
     })
 
     describe('when false', function () {
-      var server
+      let server
       before(function () {
         server = createServer(fixtures, { redirect: false })
       })
 
-      it('should disable redirect', function (done) {
-        request(server)
-          .get('/users')
-          .expect(404, done)
+      it('should disable redirect', function (t, done) {
+        request(server).get('/users').expect(404, done)
       })
     })
   })
@@ -539,165 +474,117 @@ describe('serveStatic()', function () {
       assert.throws(serveStatic.bind(null, fixtures, { setHeaders: 3 }), /setHeaders.*function/)
     })
 
-    it('should get called when sending file', function (done) {
-      var server = createServer(fixtures, {
+    it('should get called when sending file', function (t, done) {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
       })
 
-      request(server)
-        .get('/nums.txt')
-        .expect('x-custom', 'set')
-        .expect(200, done)
+      request(server).get('/nums.txt').expect('x-custom', 'set').expect(200, done)
     })
 
-    it('should not get called on 404', function (done) {
-      var server = createServer(fixtures, {
+    it('should not get called on 404', function (t, done) {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
       })
 
-      request(server)
-        .get('/bogus')
-        .expect(shouldNotHaveHeader('x-custom'))
-        .expect(404, done)
+      request(server).get('/bogus').expect(shouldNotHaveHeader('x-custom')).expect(404, done)
     })
 
-    it('should not get called on redirect', function (done) {
-      var server = createServer(fixtures, {
+    it('should not get called on redirect', function (t, done) {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
       })
 
-      request(server)
-        .get('/users')
-        .expect(shouldNotHaveHeader('x-custom'))
-        .expect(301, done)
+      request(server).get('/users').expect(shouldNotHaveHeader('x-custom')).expect(301, done)
     })
   })
 
   describe('when non-existent root path', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/does_not_exist')
     })
 
-    it('should 404 for any file', function (done) {
-      request(server)
-        .get('/todo.txt')
-        .expect(404, done)
+    it('should 404 for any file', function (t, done) {
+      request(server).get('/todo.txt').expect(404, done)
     })
 
-    it('should not allow traversal', function (done) {
-      request(server)
-        .get('/../todo.txt')
-        .expect(404, done)
+    it('should not allow traversal', function (t, done) {
+      request(server).get('/../todo.txt').expect(404, done)
     })
   })
 
   describe('when traversing past root', function () {
+    let server
     before(function () {
-      this.server = createServer(fixtures, { fallthrough: false })
+      server = createServer(fixtures, { fallthrough: false })
     })
 
-    it('should catch urlencoded ../', function (done) {
-      request(this.server)
-        .get('/users/%2e%2e/%2e%2e/todo.txt')
-        .expect(403, done)
+    it('should catch urlencoded ../', function (t, done) {
+      request(server).get('/users/%2e%2e/%2e%2e/todo.txt').expect(403, done)
     })
 
-    it('should not allow root path disclosure', function (done) {
-      request(this.server)
-        .get('/users/../../fixtures/todo.txt')
-        .expect(403, done)
+    it('should not allow root path disclosure', function (t, done) {
+      request(server).get('/users/../../fixtures/todo.txt').expect(403, done)
     })
   })
 
   describe('when request has "Range" header', function () {
-    var server
+    let server
     before(function () {
       server = createServer()
     })
 
-    it('should support byte ranges', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=0-4')
-        .expect('12345', done)
+    it('should support byte ranges', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=0-4').expect('12345', done)
     })
 
-    it('should be inclusive', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=0-0')
-        .expect('1', done)
+    it('should be inclusive', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=0-0').expect('1', done)
     })
 
-    it('should set Content-Range', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=2-5')
-        .expect('Content-Range', 'bytes 2-5/9', done)
+    it('should set Content-Range', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=2-5').expect('Content-Range', 'bytes 2-5/9', done)
     })
 
-    it('should support -n', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=-3')
-        .expect('789', done)
+    it('should support -n', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=-3').expect('789', done)
     })
 
-    it('should support n-', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=3-')
-        .expect('456789', done)
+    it('should support n-', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=3-').expect('456789', done)
     })
 
-    it('should respond with 206 "Partial Content"', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=0-4')
-        .expect(206, done)
+    it('should respond with 206 "Partial Content"', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=0-4').expect(206, done)
     })
 
-    it('should set Content-Length to the # of octets transferred', function (done) {
-      request(server)
-        .get('/nums.txt')
-        .set('Range', 'bytes=2-3')
-        .expect('Content-Length', '2')
-        .expect(206, '34', done)
+    it('should set Content-Length to the # of octets transferred', function (t, done) {
+      request(server).get('/nums.txt').set('Range', 'bytes=2-3').expect('Content-Length', '2').expect(206, '34', done)
     })
 
     describe('when last-byte-pos of the range is greater than current length', function () {
-      it('is taken to be equal to one less than the current length', function (done) {
-        request(server)
-          .get('/nums.txt')
-          .set('Range', 'bytes=2-50')
-          .expect('Content-Range', 'bytes 2-8/9', done)
+      it('is taken to be equal to one less than the current length', function (t, done) {
+        request(server).get('/nums.txt').set('Range', 'bytes=2-50').expect('Content-Range', 'bytes 2-8/9', done)
       })
 
-      it('should adapt the Content-Length accordingly', function (done) {
-        request(server)
-          .get('/nums.txt')
-          .set('Range', 'bytes=2-50')
-          .expect('Content-Length', '7')
-          .expect(206, done)
+      it('should adapt the Content-Length accordingly', function (t, done) {
+        request(server).get('/nums.txt').set('Range', 'bytes=2-50').expect('Content-Length', '7').expect(206, done)
       })
     })
 
     describe('when the first- byte-pos of the range is greater than the current length', function () {
-      it('should respond with 416', function (done) {
-        request(server)
-          .get('/nums.txt')
-          .set('Range', 'bytes=9-50')
-          .expect(416, done)
+      it('should respond with 416', function (t, done) {
+        request(server).get('/nums.txt').set('Range', 'bytes=9-50').expect(416, done)
       })
 
-      it('should include a Content-Range header of complete length', function (done) {
+      it('should include a Content-Range header of complete length', function (t, done) {
         request(server)
           .get('/nums.txt')
           .set('Range', 'bytes=9-50')
@@ -707,17 +594,14 @@ describe('serveStatic()', function () {
     })
 
     describe('when syntactically invalid', function () {
-      it('should respond with 200 and the entire contents', function (done) {
-        request(server)
-          .get('/nums.txt')
-          .set('Range', 'asdf')
-          .expect('123456789', done)
+      it('should respond with 200 and the entire contents', function (t, done) {
+        request(server).get('/nums.txt').set('Range', 'asdf').expect('123456789', done)
       })
     })
   })
 
   describe('when index at mount point', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/users', null, function (req) {
         req.originalUrl = req.url
@@ -725,16 +609,13 @@ describe('serveStatic()', function () {
       })
     })
 
-    it('should redirect correctly', function (done) {
-      request(server)
-        .get('/users')
-        .expect('Location', '/users/')
-        .expect(301, done)
+    it('should redirect correctly', function (t, done) {
+      request(server).get('/users').expect('Location', '/users/').expect(301, done)
     })
   })
 
   describe('when mounted', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, null, function (req) {
         req.originalUrl = req.url
@@ -742,18 +623,12 @@ describe('serveStatic()', function () {
       })
     })
 
-    it('should redirect relative to the originalUrl', function (done) {
-      request(server)
-        .get('/static/users')
-        .expect('Location', '/static/users/')
-        .expect(301, done)
+    it('should redirect relative to the originalUrl', function (t, done) {
+      request(server).get('/static/users').expect('Location', '/static/users/').expect(301, done)
     })
 
-    it('should not choke on auth-looking URL', function (done) {
-      request(server)
-        .get('//todo@txt')
-        .expect('Location', '/todo@txt/')
-        .expect(301, done)
+    it('should not choke on auth-looking URL', function (t, done) {
+      request(server).get('//todo@txt').expect('Location', '/todo@txt/').expect(301, done)
     })
   })
 
@@ -764,7 +639,7 @@ describe('serveStatic()', function () {
   //       regressions around this use-case.
   //
   describe('when mounted "root" as a file', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/todo.txt', null, function (req) {
         req.originalUrl = req.url
@@ -772,44 +647,37 @@ describe('serveStatic()', function () {
       })
     })
 
-    it('should load the file when on trailing slash', function (done) {
-      request(server)
-        .get('/todo')
-        .expect(200, '- groceries', done)
+    it('should load the file when on trailing slash', function (t, done) {
+      request(server).get('/todo').expect(200, '- groceries', done)
     })
 
-    it('should 404 when trailing slash', function (done) {
-      request(server)
-        .get('/todo/')
-        .expect(404, done)
+    it('should 404 when trailing slash', function (t, done) {
+      request(server).get('/todo/').expect(404, done)
     })
   })
 
   describe('when responding non-2xx or 304', function () {
-    var server
+    let server
     before(function () {
-      var n = 0
+      let n = 0
       server = createServer(fixtures, null, function (req, res) {
         if (n++) res.statusCode = 500
       })
     })
 
-    it('should respond as-is', function (done) {
+    it('should respond as-is', function (t, done) {
       request(server)
         .get('/todo.txt')
         .expect(200)
         .end(function (err, res) {
           if (err) throw err
-          request(server)
-            .get('/todo.txt')
-            .set('If-None-Match', res.headers.etag)
-            .expect(500, '- groceries', done)
+          request(server).get('/todo.txt').set('If-None-Match', res.headers.etag).expect(500, '- groceries', done)
         })
     })
   })
 
   describe('when index file serving disabled', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, { index: false }, function (req) {
         // mimic express/connect mount
@@ -818,65 +686,53 @@ describe('serveStatic()', function () {
       })
     })
 
-    it('should next() on directory', function (done) {
-      request(server)
-        .get('/static/users/')
-        .expect(404, 'sorry!', done)
+    it('should next() on directory', function (t, done) {
+      request(server).get('/static/users/').expect(404, 'sorry!', done)
     })
 
-    it('should redirect to trailing slash', function (done) {
-      request(server)
-        .get('/static/users')
-        .expect('Location', '/static/users/')
-        .expect(301, done)
+    it('should redirect to trailing slash', function (t, done) {
+      request(server).get('/static/users').expect('Location', '/static/users/').expect(301, done)
     })
 
-    it('should next() on mount point', function (done) {
-      request(server)
-        .get('/static/')
-        .expect(404, 'sorry!', done)
+    it('should next() on mount point', function (t, done) {
+      request(server).get('/static/').expect(404, 'sorry!', done)
     })
 
-    it('should redirect to trailing slash mount point', function (done) {
-      request(server)
-        .get('/static')
-        .expect('Location', '/static/')
-        .expect(301, done)
+    it('should redirect to trailing slash mount point', function (t, done) {
+      request(server).get('/static').expect('Location', '/static/').expect(301, done)
     })
   })
 })
 
-function createServer (dir, opts, fn) {
+function createServer(dir, opts, fn) {
   dir = dir || fixtures
 
-  var _serve = serveStatic(dir, opts)
+  const _serve = serveStatic(dir, opts)
 
   return http.createServer(function (req, res) {
     fn && fn(req, res)
     _serve(req, res, function (err) {
-      res.statusCode = err ? (err.status || 500) : 404
+      res.statusCode = err ? err.status || 500 : 404
       res.end(err ? err.stack : 'sorry!')
     })
   })
 }
 
-function shouldHaveBody (buf) {
+function shouldHaveBody(buf) {
   return function (res) {
-    var body = !Buffer.isBuffer(res.body)
-      ? Buffer.from(res.text)
-      : res.body
+    const body = !Buffer.isBuffer(res.body) ? Buffer.from(res.text) : res.body
     assert.ok(body, 'response has body')
     assert.strictEqual(body.toString('hex'), buf.toString('hex'))
   }
 }
 
-function shouldNotHaveBody () {
+function shouldNotHaveBody() {
   return function (res) {
     assert.ok(res.text === '' || res.text === undefined)
   }
 }
 
-function shouldNotHaveHeader (header) {
+function shouldNotHaveHeader(header) {
   return function (res) {
     assert.ok(!(header.toLowerCase() in res.headers), 'should not have header ' + header)
   }
