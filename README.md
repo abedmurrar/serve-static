@@ -1,9 +1,26 @@
 # serve-static
 
-[![NPM Version][npm-version-image]][npm-url]
-[![NPM Downloads][npm-downloads-image]][npm-url]
-[![CI][github-actions-ci-image]][github-actions-ci-url]
-[![Test Coverage][coveralls-image]][coveralls-url]
+[![CI][ci-image]][ci-url]
+
+## This fork
+
+This is [abedmurrar/serve-static](https://github.com/abedmurrar/serve-static),
+a fork of [expressjs/serve-static](https://github.com/expressjs/serve-static)
+2.2.1 used by [abedmurrar/express](https://github.com/abedmurrar/express).
+It behaves exactly as serve-static 2.2.1 does (a differential test builds
+the middleware with both from the same random roots and options, sends the
+same requests through each on real servers, and compares every response,
+header, `setHeaders()` call, `next()` call and error, and every read of the
+options), and differs only in how it is built:
+
+  * strict TypeScript in `src/`, compiled to CommonJS (never ESM-only), with
+    a hand-written `index.d.ts` that has the declarations of
+    `@types/serve-static` 2.2 (serve-static 2.2.1 ships none)
+  * Node.js 22 or newer
+  * the same dependencies: `encodeurl`, `escape-html`, `parseurl` and `send`
+  * tests on `node:test`, with 100% coverage
+
+It is not published to npm: abedmurrar/express vendors it.
 
 ## Install
 
@@ -242,12 +259,5 @@ function setCustomCacheControl (res, file) {
 
 [MIT](LICENSE)
 
-[coveralls-image]: https://badgen.net/coveralls/c/github/expressjs/serve-static/master
-[coveralls-url]: https://coveralls.io/r/expressjs/serve-static?branch=master
-[github-actions-ci-image]: https://badgen.net/github/checks/expressjs/serve-static/master?label=linux
-[github-actions-ci-url]: https://github.com/expressjs/serve-static/actions/workflows/ci.yml
-[node-image]: https://badgen.net/npm/node/serve-static
-[node-url]: https://nodejs.org/en/download/
-[npm-downloads-image]: https://badgen.net/npm/dm/serve-static
-[npm-url]: https://npmjs.org/package/serve-static
-[npm-version-image]: https://badgen.net/npm/v/serve-static
+[ci-image]: https://github.com/abedmurrar/serve-static/actions/workflows/ci.yml/badge.svg?branch=2.x
+[ci-url]: https://github.com/abedmurrar/serve-static/actions/workflows/ci.yml
