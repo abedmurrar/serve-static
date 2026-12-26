@@ -117,11 +117,11 @@ function serveStatic<R extends ServerResponse>(
     let forwardError = !fallthrough
     // parseurl is typed as returning undefined for a request without a URL,
     // which a request handled by a server always has
-    const originalUrl = parseUrl.original(req) as Url
     let path = (parseUrl(req) as Url).pathname as string
 
-    // make sure redirect occurs at mount
-    if (path === '/' && (originalUrl.pathname as string).substr(-1) !== '/') {
+    // make sure redirect occurs at mount. The original URL is parsed only
+    // here, where it's read, not on every request
+    if (path === '/' && ((parseUrl.original(req) as Url).pathname as string).substr(-1) !== '/') {
       path = ''
     }
 

@@ -13,6 +13,8 @@
   * Fix: a directory redirect no longer changes the parsed URL that parseurl keeps
     on the request, so a logger that parses the same URL afterwards gets the
     request's path, not `null` (upstream PR 255)
+  * perf: the original URL is parsed only for a request to the mount path itself,
+    where the redirect needs it
 
 2.2.1 / 2025-12-15
 ==================
