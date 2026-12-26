@@ -10,6 +10,9 @@
   * Tests on `node:test`, plus a differential test against serve-static 2.2.1
     on real servers
   * CI: Node.js 22, 24 and 26 on Linux and Windows, 100% coverage
+  * Fix: a directory redirect no longer changes the parsed URL that parseurl keeps
+    on the request, so a logger that parses the same URL afterwards gets the
+    request's path, not `null` (upstream PR 255)
 
 2.2.1 / 2025-12-15
 ==================

@@ -10,6 +10,7 @@ const { Buffer } = require('node:buffer')
 const assert = require('node:assert')
 const http = require('node:http')
 const path = require('node:path')
+const parseUrl = require('parseurl')
 const request = require('supertest')
 const serveStatic = require('..')
 
@@ -625,6 +626,46 @@ describe('serveStatic()', function () {
 
     it('should redirect relative to the originalUrl', function (t, done) {
       request(server).get('/static/users').expect('Location', '/static/users/').expect(301, done)
+    })
+
+    // from upstream PR 255
+    it('should not change the parsed originalUrl on redirect', function (t, done) {
+      let captured
+      const server = createServer(fixtures, null, function (req) {
+        req.originalUrl = req.url
+        req.url = '/' + req.url.split('/').slice(2).join('/')
+        captured = req
+      })
+
+      request(server)
+        .get('/static/users?name=john')
+        .expect('Location', '/static/users/?name=john')
+        .expect(301, function (err) {
+          if (err) return done(err)
+          const parsed = parseUrl.original(captured)
+          assert.strictEqual(parsed.path, '/static/users?name=john')
+          assert.strictEqual(parsed.pathname, '/static/users')
+          assert.strictEqual(parsed.search, '?name=john')
+          done()
+        })
+    })
+
+    it('should not change the parsed URL on redirect without an originalUrl', function (t, done) {
+      let captured
+      const server = createServer(fixtures, null, function (req) {
+        captured = req
+      })
+
+      request(server)
+        .get('/users?name=john')
+        .expect('Location', '/users/?name=john')
+        .expect(301, function (err) {
+          if (err) return done(err)
+          const parsed = parseUrl(captured)
+          assert.strictEqual(parsed.path, '/users?name=john')
+          assert.strictEqual(parsed.pathname, '/users')
+          done()
+        })
     })
 
     it('should not choke on auth-looking URL', function (t, done) {
