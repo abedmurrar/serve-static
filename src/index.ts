@@ -109,7 +109,8 @@ function serveStatic<R extends ServerResponse>(
       // method not allowed
       res.statusCode = 405
       res.setHeader('Allow', 'GET, HEAD')
-      res.setHeader('Content-Length', '0')
+      // not in serve-static 2.2.1: a client refuses it next to a Transfer-Encoding
+      if (!res.getHeader?.('Transfer-Encoding')) res.setHeader('Content-Length', '0')
       res.end()
       return
     }
@@ -247,11 +248,19 @@ function createRedirectDirectoryListener() {
     // send redirect response
     res.statusCode = 301
     res.setHeader('Content-Type', 'text/html; charset=UTF-8')
-    res.setHeader('Content-Length', NodeBuffer.byteLength(doc))
+    if (!res.getHeader?.('Transfer-Encoding')) res.setHeader('Content-Length', NodeBuffer.byteLength(doc))
     res.setHeader('Content-Security-Policy', "default-src 'none'")
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Location', loc)
-    res.end(doc)
+
+    // Not in serve-static 2.2.1: Node refuses some headers only now, such as a
+    // `Trailer` next to a Content-Length, and out of the callback of fs.stat that
+    // ended the process
+    try {
+      res.end(doc)
+    } catch (err) {
+      this.error(500, err as Error)
+    }
   }
 }
 
