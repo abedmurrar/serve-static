@@ -225,6 +225,14 @@ function createRedirectDirectoryListener() {
       return
     }
 
+    // Not in serve-static 2.2.1, where setHeader threw, out of the callback of
+    // fs.stat, and ended the process: a timeout's answer, for example, is sent
+    // while the disk is still looking. As send does for a file
+    if (res.headersSent) {
+      this.headersAlreadySent()
+      return
+    }
+
     // get original URL
     const originalUrl = parseUrl.original(this.req) as Url
 

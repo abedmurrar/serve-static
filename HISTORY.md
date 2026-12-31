@@ -15,6 +15,9 @@
     request's path, not `null` (upstream PR 255)
   * perf: the original URL is parsed only for a request to the mount path itself,
     where the redirect needs it
+  * Fix: a directory found after the response was sent, for example by a timeout,
+    gives `next()` the error that a file gives there. The redirect threw out of a
+    callback of the file system, which ended the process
 
 2.2.1 / 2025-12-15
 ==================

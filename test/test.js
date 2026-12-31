@@ -454,6 +454,31 @@ describe('serveStatic()', function () {
       request(server).get('/users').expect('Content-Security-Policy', "default-src 'none'").expect(301, done)
     })
 
+    // threw out of the callback of fs.stat in serve-static 2.2.1
+    for (const url of ['/users', '/todo.txt']) {
+      it('should pass on an error for ' + url + ' after the answer', function (t, done) {
+        const serve = serveStatic(fixtures)
+        let passed
+        const server = http.createServer(function (req, res) {
+          res.statusCode = 503
+          res.end('too late')
+          passed = new Promise(function (resolve) {
+            serve(req, res, resolve)
+          })
+        })
+        request(server)
+          .get(url)
+          .expect(503, 'too late', function (err) {
+            if (err) return done(err)
+            passed.then(function (error) {
+              assert.strictEqual(error.status, 500)
+              assert.strictEqual(error.message, "Can't set headers after they are sent.")
+              done()
+            }, done)
+          })
+      })
+    }
+
     it('should not redirect incorrectly', function (t, done) {
       request(server).get('/').expect(404, done)
     })
