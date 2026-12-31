@@ -18,6 +18,11 @@
   * Fix: a directory found after the response was sent, for example by a timeout,
     gives `next()` the error that a file gives there. The redirect threw out of a
     callback of the file system, which ended the process
+  * Fix: a header that Node refuses only when the response ends, such as a `Trailer`
+    next to a `Content-Length`, no longer ends the process for the redirect to a
+    folder: `next` gets the error
+  * Fix: no `Content-Length` when the response has a `Transfer-Encoding`, because a
+    client refuses both
 
 2.2.1 / 2025-12-15
 ==================

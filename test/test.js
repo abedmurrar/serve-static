@@ -770,6 +770,44 @@ describe('serveStatic()', function () {
   })
 })
 
+describe('headers that go wrong at the end of a response', function () {
+  const chunked = (req, res) => res.setHeader('Transfer-Encoding', 'chunked')
+
+  // Node refuses a Trailer next to a Content-Length, in a callback of fs here
+  for (const method of ['get', 'head']) {
+    it('should give next() an error for a redirect: ' + method, function (t, done) {
+      const server = http.createServer(function (req, res) {
+        res.setHeader('Trailer', 'X-Sum')
+        serveStatic(fixtures)(req, res, function (err) {
+          res.removeHeader('Trailer')
+          res.removeHeader('Content-Length')
+          res.statusCode = err.status
+          res.setHeader('X-Code', err.code)
+          res.end()
+        })
+      })
+      request(server)[method]('/users').expect('X-Code', 'ERR_HTTP_TRAILER_INVALID').expect(500, done)
+    })
+  }
+
+  // a client refuses both
+  it('should have no Content-Length with a Transfer-Encoding for a redirect', function (t, done) {
+    request(createServer(fixtures, null, chunked))
+      .get('/users')
+      .expect(shouldNotHaveHeader('Content-Length'))
+      .expect('Location', '/users/')
+      .expect(301, done)
+  })
+
+  it('should have no Content-Length with a Transfer-Encoding for a 405', function (t, done) {
+    request(createServer(fixtures, { fallthrough: false }, chunked))
+      .post('/nums.txt')
+      .expect(shouldNotHaveHeader('Content-Length'))
+      .expect('Allow', 'GET, HEAD')
+      .expect(405, '', done)
+  })
+})
+
 function createServer(dir, opts, fn) {
   dir = dir || fixtures
 
